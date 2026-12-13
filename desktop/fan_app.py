@@ -9,11 +9,20 @@ AE3D = "0000ae3d-0000-1000-8000-00805f9b34fb"
 BASE = os.path.dirname(os.path.abspath(__file__))
 CRC_TABLE = eval(open(os.path.join(BASE, "crc_table.txt")).read())
 MODES = [(0x01, "智能"), (0x02, "宝宝"), (0x03, "正常"), (0x06, "暴风")]
+TESTS = [
+    (1, "左右摇头", [(0x03, 0x12)], [(0x03, 0x11)]),
+    (2, "上下摇头", [(0x03, 0x22)], [(0x03, 0x21)]),
+    (3, "先角度后左右", [(0x06, 0x2D), (0x05, 0x2D), (0x03, 0x12)], [(0x03, 0x11)]),
+    (4, "3D 摇头", [(0x15, 0x02)], [(0x15, 0x01)]),
+    (5, "风向通用开", [(0x03, 0x02)], [(0x03, 0x01)]),
+    (6, "左右上下同开", [(0x03, 0x32)], [(0x03, 0x31)]),
+]
 BG = "#14171c"
 CARD = "#1d2229"
 FG = "#e8eaed"
 DIM = "#8b939e"
 ACCENT = "#38bdf8"
+BTN = "#2a323d"
 
 def crc16(data):
     n = 0
@@ -109,6 +118,19 @@ class FanLink:
         except Exception as e:
             self.on_log("下发失败: %s" % e)
 
+    async def _set_seq(self, steps):
+        if not self.connected:
+            self.on_log("未连接，先点连接")
+            return
+        try:
+            for func_id, val in steps:
+                await self.client.write_gatt_char(AE3B, frame(0x1, func_id, bytes([val])), response=True)
+                await asyncio.sleep(0.45)
+            await asyncio.sleep(0.5)
+            await self._query()
+        except Exception as e:
+            self.on_log("下发失败: %s" % e)
+
     def connect(self):
         return self.submit(self._connect())
 
@@ -120,6 +142,9 @@ class FanLink:
 
     def set(self, func_id, payload):
         return self.submit(self._set(func_id, payload))
+
+    def set_seq(self, steps):
+        return self.submit(self._set_seq(steps))
 
 class App:
     def __init__(self, root):
@@ -167,8 +192,8 @@ class App:
     def build(self):
         self.root.title("美菱循环扇 · 蓝牙控制")
         self.root.configure(bg=BG)
-        self.root.geometry("420x668")
-        self.root.minsize(400, 650)
+        self.root.geometry("430x880")
+        self.root.minsize(420, 860)
         top = tk.Frame(self.root, bg=BG)
         top.pack(fill="x", padx=20, pady=(18, 8))
         self.dot = tk.Label(top, text="●", bg=BG, fg="#ef4444", font=("Microsoft YaHei UI", 12))
@@ -228,6 +253,26 @@ class App:
         self.mkbtn(trow, "设定", self.apply_timer, width=6, height=1).pack(side="left", padx=10)
         self.btn_off = self.mkbtn(trow, "关闭风扇", self.toggle_power, width=8, height=1)
         self.btn_off.pack(side="right")
+        card5 = tk.Frame(self.root, bg=CARD)
+        card5.pack(fill="x", padx=18, pady=(10, 18))
+        tk.Label(card5, text="摇头测试（设备不回报真实状态，用眼睛看风扇动作）", bg=CARD, fg=DIM,
+                 anchor="w", font=("Microsoft YaHei UI", 9)).pack(fill="x", padx=14, pady=(12, 4))
+        self.lbl_test = tk.Label(card5, text="每次点击交替发送 开 / 关", bg=CARD, fg=ACCENT,
+                                 anchor="w", font=("Microsoft YaHei UI", 9))
+        self.lbl_test.pack(fill="x", padx=14, pady=(0, 8))
+        grow = tk.Frame(card5, bg=CARD)
+        grow.pack(fill="x", padx=10, pady=(0, 14))
+        self.test_btns = {}
+        self.test_on = {}
+        for idx, (num, name, _, _) in enumerate(TESTS):
+            b = self.mkbtn(grow, "测试%d %s" % (num, name), lambda n=num: self.run_test(n),
+                           width=12, height=1)
+            b.grid(row=idx // 2, column=idx % 2, padx=4, pady=4, sticky="ew")
+            b.config(font=("Microsoft YaHei UI", 9), bg=BTN)
+            self.test_btns[num] = b
+            self.test_on[num] = False
+        grow.columnconfigure(0, weight=1)
+        grow.columnconfigure(1, weight=1)
 
     def toggle_conn(self):
         if self.link.connected:
@@ -261,6 +306,19 @@ class App:
     def apply_timer(self):
         i = self.timer.current()
         self.link.set(0x08, [0x01 if i == 0 else 0xA0 + i])
+
+    def run_test(self, num):
+        num_, name, on_steps, off_steps = [t for t in TESTS if t[0] == num][0]
+        turn_on = not self.test_on[num]
+        steps = on_steps if turn_on else off_steps
+        self.test_on[num] = turn_on
+        desc = " ".join("%02X/%02X" % (f, v) for f, v in steps)
+        self.lbl_test.config(text="测试%d %s · 已发 %s · %s" % (num, name, desc, "开" if turn_on else "关"),
+                             fg=ACCENT if turn_on else DIM)
+        b = self.test_btns[num]
+        b.config(bg=ACCENT if turn_on else BTN, fg="#0b1220" if turn_on else FG,
+                 text="测试%d %s %s" % (num, name, "✓" if turn_on else ""))
+        self.link.set_seq(steps)
 
     def tick(self):
         if self.link.connected:
