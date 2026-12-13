@@ -1,5 +1,6 @@
 package com.yingqihao.fanble;
 import android.Manifest;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -29,13 +30,21 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
     private MaterialAutoCompleteTextView etTimer;
     private MaterialSwitch swLr;
     private MaterialSwitch swUd;
+    private ChipGroup chipsAngleLr;
+    private ChipGroup chipsAngleUd;
+    private SharedPreferences prefs;
+    private boolean applying = false;
     private boolean oscLr = false;
     private boolean oscUd = false;
+    private int angleLr = 0x1E;
+    private int angleUd = 0x1E;
     private int curSpeed = 1;
     private long touchAt = 0;
     private boolean dragging = false;
     private static final int[] MODE_IDS = {0x01, 0x02, 0x03, 0x06};
     private static final String[] MODE_NAMES = {"智能", "宝宝", "正常", "暴风"};
+    private static final int[] ANGLE_VALS = {0x1E, 0x2D, 0x3C};
+    private static final String[] ANGLE_NAMES = {"30°", "45°", "60°"};
     @Override
     protected void onCreate(Bundle s) {
         super.onCreate(s);
@@ -50,6 +59,9 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         etTimer = findViewById(R.id.etTimer);
         swLr = findViewById(R.id.swLr);
         swUd = findViewById(R.id.swUd);
+        chipsAngleLr = findViewById(R.id.chipsAngleLr);
+        chipsAngleUd = findViewById(R.id.chipsAngleUd);
+        prefs = getSharedPreferences("fan", MODE_PRIVATE);
         fan = new BleFan(this, this);
         String[] opts = new String[13];
         opts[0] = "不定时";
@@ -113,13 +125,66 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         });
         swLr.setOnCheckedChangeListener((b, on) -> {
             oscLr = on;
-            fan.send(Proto.set(0x03, on ? 0x12 : 0x11));
+            prefs.edit().putBoolean("lr", on).apply();
+            if (!applying) {
+                fan.send(Proto.set(0x03, on ? 0x12 : 0x11));
+            }
         });
         swUd.setOnCheckedChangeListener((b, on) -> {
             oscUd = on;
-            fan.send(Proto.set(0x03, on ? 0x22 : 0x21));
+            prefs.edit().putBoolean("ud", on).apply();
+            if (!applying) {
+                fan.send(Proto.set(0x03, on ? 0x22 : 0x21));
+            }
         });
+        buildAngleChips(chipsAngleLr, 0x05);
+        buildAngleChips(chipsAngleUd, 0x06);
+        applying = true;
+        swLr.setChecked(prefs.getBoolean("lr", false));
+        swUd.setChecked(prefs.getBoolean("ud", false));
+        applying = false;
         requestPerms();
+    }
+    private void buildAngleChips(ChipGroup g, int funcId) {
+        for (int i = 0; i < ANGLE_NAMES.length; i++) {
+            Chip c = new Chip(this);
+            c.setText(ANGLE_NAMES[i]);
+            c.setCheckable(true);
+            c.setTag(ANGLE_VALS[i]);
+            c.setId(View.generateViewId());
+            g.addView(c);
+        }
+        g.check(g.getChildAt(0).getId());
+        g.setOnCheckedStateChangeListener((grp, ids) -> {
+            if (ids.isEmpty()) {
+                return;
+            }
+            Chip c = grp.findViewById(ids.get(0));
+            if (c == null || c.getTag() == null) {
+                return;
+            }
+            int v = (int) c.getTag();
+            if (funcId == 0x05) {
+                angleLr = v;
+            } else {
+                angleUd = v;
+            }
+            if (!applying) {
+                fan.send(Proto.set(funcId, v));
+            }
+        });
+    }
+    private void syncAngle(ChipGroup g, int v) {
+        for (int i = 0; i < g.getChildCount(); i++) {
+            Chip c = (Chip) g.getChildAt(i);
+            if (c.getTag() != null && (int) c.getTag() == v && !c.isChecked()) {
+                boolean old = applying;
+                applying = true;
+                g.check(c.getId());
+                applying = old;
+                return;
+            }
+        }
     }
     private void stepSpeed(int delta) {
         int v2 = Math.max(1, Math.min(32, curSpeed + delta));
@@ -189,6 +254,12 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
             tvSpeed.setText(String.valueOf(speed));
         }
         int mode = st[3];
+        if (st.length > 5) {
+            angleUd = st[4];
+            angleLr = st[5];
+            syncAngle(chipsAngleUd, st[4]);
+            syncAngle(chipsAngleLr, st[5]);
+        }
         for (int i = 0; i < chips.getChildCount(); i++) {
             Chip c = (Chip) chips.getChildAt(i);
             if (c.getTag() != null && (int) c.getTag() == mode) {

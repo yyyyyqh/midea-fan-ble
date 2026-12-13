@@ -11,5 +11,5 @@
     <string name="osc">摇头</string>
     <string name="osc_lr">左右摇头</string>
     <string name="osc_ud">上下摇头</string>
-    <string name="osc_hint">设备不回读摇头状态，开关只代表最后一次下发的指令。</string>
+    <string name="osc_hint">摇头开关设备不回读，这里记住你上次的开关（重开 App 也保留）；角度按设备回报同步。</string>
 </resources>
