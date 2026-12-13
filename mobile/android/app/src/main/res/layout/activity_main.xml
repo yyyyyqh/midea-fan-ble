@@ -99,9 +99,10 @@
                         android:id="@+id/sliderSpeed"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:stepSize="1"
+                        android:value="1"
                         android:valueFrom="1"
-                        android:valueTo="32"
-                        android:value="1" />
+                        android:valueTo="32" />
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"

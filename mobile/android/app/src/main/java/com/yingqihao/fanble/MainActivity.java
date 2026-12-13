@@ -31,7 +31,8 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
     private MaterialSwitch swUd;
     private boolean oscLr = false;
     private boolean oscUd = false;
-    private boolean bound = false;
+    private int curSpeed = 1;
+    private long touchAt = 0;
     private boolean dragging = false;
     private static final int[] MODE_IDS = {0x01, 0x02, 0x03, 0x06};
     private static final String[] MODE_NAMES = {"智能", "宝宝", "正常", "暴风"};
@@ -78,23 +79,21 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
             @Override
             public void onStartTrackingTouch(@NonNull Slider s) {
                 dragging = true;
+                touchAt = System.currentTimeMillis();
             }
             @Override
             public void onStopTrackingTouch(@NonNull Slider s) {
                 dragging = false;
-                fan.send(Proto.set(0x02, (int) s.getValue()));
+                int v2 = Math.max(1, Math.min(32, Math.round(s.getValue())));
+                curSpeed = v2;
+                if (s.getValue() != v2) {
+                    s.setValue(v2);
+                }
+                fan.send(Proto.set(0x02, v2));
             }
         });
-        findViewById(R.id.btnMinus).setOnClickListener(v -> {
-            int v2 = Math.max(1, (int) slider.getValue() - 1);
-            slider.setValue(v2);
-            fan.send(Proto.set(0x02, v2));
-        });
-        findViewById(R.id.btnPlus).setOnClickListener(v -> {
-            int v2 = Math.min(32, (int) slider.getValue() + 1);
-            slider.setValue(v2);
-            fan.send(Proto.set(0x02, v2));
-        });
+        findViewById(R.id.btnMinus).setOnClickListener(v -> stepSpeed(-1));
+        findViewById(R.id.btnPlus).setOnClickListener(v -> stepSpeed(1));
         for (int i = 0; i < MODE_NAMES.length; i++) {
             Chip c = new Chip(this);
             c.setText(MODE_NAMES[i]);
@@ -121,6 +120,14 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
             fan.send(Proto.set(0x03, on ? 0x22 : 0x21));
         });
         requestPerms();
+    }
+    private void stepSpeed(int delta) {
+        int v2 = Math.max(1, Math.min(32, curSpeed + delta));
+        curSpeed = v2;
+        dragging = false;
+        slider.setValue(v2);
+        tvSpeed.setText(String.valueOf(v2));
+        fan.send(Proto.set(0x02, v2));
     }
     private int indexOf(String[] a, String s) {
         for (int i = 0; i < a.length; i++) {
@@ -172,11 +179,15 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         btnPower.setTag(st[0]);
         btnPower.setText(power ? "运行中" : "已关机");
         int speed = st[1];
+        curSpeed = speed;
         tvSpeed.setText(String.valueOf(speed));
+        if (dragging && System.currentTimeMillis() - touchAt > 1200) {
+            dragging = false;
+        }
         if (!dragging && speed >= 1 && speed <= 32) {
             slider.setValue(speed);
+            tvSpeed.setText(String.valueOf(speed));
         }
-        bound = true;
         int mode = st[3];
         for (int i = 0; i < chips.getChildCount(); i++) {
             Chip c = (Chip) chips.getChildAt(i);

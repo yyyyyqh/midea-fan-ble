@@ -54,3 +54,5 @@ adb -s <序列号> shell am start -n com.yingqihao.fanble/.MainActivity
 3. **两个 CCCD 必须串行写**，并发写第二个必失败；在 `onDescriptorWrite` 里写下一个。
 4. **API 33+ 只认 `onCharacteristicChanged(gatt, ch, value)`**，旧签名收不到通知。
 5. 设备写特征 `0xAE3B` 只支持 `WRITE_TYPE_DEFAULT`（带响应）。
+6. **滑块值要以设备回报为准**：± 按钮不能读 `slider.getValue()`，否则一旦两者不同步（比如拖拽手势被 NestedScrollView 抢走、`onStopTrackingTouch` 没回调，`dragging` 卡死），点减号会从 1 直接减到 1。现在用 `curSpeed` 保存设备回报值，另加「拖拽超过 1.2 秒自动解除 dragging」兜底。
+7. 滑块要加 `android:stepSize="1"`，否则能拖出小数，显示取整后和实际下发值对不上。
