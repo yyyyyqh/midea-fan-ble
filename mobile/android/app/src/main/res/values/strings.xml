@@ -12,4 +12,7 @@
     <string name="osc_lr">左右摇头</string>
     <string name="osc_ud">上下摇头</string>
     <string name="osc_hint">摇头开关设备不回读，这里记住你上次的开关（重开 App 也保留）；角度按设备回报同步。</string>
+    <string name="dbg_angle">角度调试（试完告诉我哪个最宽）</string>
+    <string name="dbg_lr">左右摇头</string>
+    <string name="dbg_ud">上下摇头</string>
 </resources>

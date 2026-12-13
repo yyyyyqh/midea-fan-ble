@@ -43,8 +43,10 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
     private boolean dragging = false;
     private static final int[] MODE_IDS = {0x01, 0x02, 0x03, 0x06};
     private static final String[] MODE_NAMES = {"智能", "宝宝", "正常", "暴风"};
-    private static final int[] ANGLE_VALS = {0x1E, 0x2D, 0x3C};
-    private static final String[] ANGLE_NAMES = {"30°", "45°", "60°"};
+    private static final int[] ANGLE_VALS = {0x1E, 0x2D, 0x3C, 0x5A, 0x78};
+    private static final int[] ANGLE_VALS_UD = {0x1E, 0x2D, 0x3C, 0x5A, 0x78, 0xB4};
+    private static final String[] ANGLE_NAMES = {"30°", "45°", "60°", "90°", "120°"};
+    private static final String[] ANGLE_NAMES_UD = {"30°", "45°", "60°", "90°", "120°", "180°"};
     @Override
     protected void onCreate(Bundle s) {
         super.onCreate(s);
@@ -139,6 +141,10 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         });
         buildAngleChips(chipsAngleLr, 0x05);
         buildAngleChips(chipsAngleUd, 0x06);
+        buildTestChips((ChipGroup) findViewById(R.id.chipsTestLr), 0x05,
+                new int[]{0x01, 0x02, 0x03, 0x04, 0x05, 0x1E, 0x5A, 0x78});
+        buildTestChips((ChipGroup) findViewById(R.id.chipsTestUd), 0x06,
+                new int[]{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0xB4});
         applying = true;
         swLr.setChecked(prefs.getBoolean("lr", false));
         swUd.setChecked(prefs.getBoolean("ud", false));
@@ -146,11 +152,13 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         requestPerms();
     }
     private void buildAngleChips(ChipGroup g, int funcId) {
-        for (int i = 0; i < ANGLE_NAMES.length; i++) {
+        int[] vals = funcId == 0x06 ? ANGLE_VALS_UD : ANGLE_VALS;
+        String[] names = funcId == 0x06 ? ANGLE_NAMES_UD : ANGLE_NAMES;
+        for (int i = 0; i < names.length; i++) {
             Chip c = new Chip(this);
-            c.setText(ANGLE_NAMES[i]);
+            c.setText(names[i]);
             c.setCheckable(true);
-            c.setTag(ANGLE_VALS[i]);
+            c.setTag(vals[i]);
             c.setId(View.generateViewId());
             g.addView(c);
         }
@@ -173,6 +181,19 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
                 fan.send(Proto.set(funcId, v));
             }
         });
+    }
+    private void buildTestChips(ChipGroup g, int funcId, int[] vals) {
+        for (int i = 0; i < vals.length; i++) {
+            final int v = vals[i];
+            Chip c = new Chip(this);
+            c.setText("测" + (i + 1));
+            c.setCheckable(false);
+            c.setOnClickListener(vv -> {
+                fan.send(Proto.set(funcId, v));
+                tvStatus.setText(String.format("已发 %02X <- %02X", funcId, v));
+            });
+            g.addView(c);
+        }
     }
     private void syncAngle(ChipGroup g, int v) {
         for (int i = 0; i < g.getChildCount(); i++) {
