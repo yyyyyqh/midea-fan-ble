@@ -1,0 +1,198 @@
+package com.yingqihao.fanble;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.ArrayAdapter;
+import android.widget.TextView;
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.slider.Slider;
+import com.google.android.material.textfield.MaterialAutoCompleteTextView;
+import com.google.android.material.textfield.TextInputLayout;
+public class MainActivity extends AppCompatActivity implements BleFan.Listener {
+    private BleFan fan;
+    private TextView tvStatus;
+    private TextView tvSpeed;
+    private MaterialButton btnPower;
+    private MaterialButton btnConn;
+    private Slider slider;
+    private ChipGroup chips;
+    private TextInputLayout tilTimer;
+    private MaterialAutoCompleteTextView etTimer;
+    private MaterialSwitch swLr;
+    private MaterialSwitch swUd;
+    private boolean oscLr = false;
+    private boolean oscUd = false;
+    private boolean bound = false;
+    private boolean dragging = false;
+    private static final int[] MODE_IDS = {0x01, 0x02, 0x03, 0x06};
+    private static final String[] MODE_NAMES = {"智能", "宝宝", "正常", "暴风"};
+    @Override
+    protected void onCreate(Bundle s) {
+        super.onCreate(s);
+        setContentView(R.layout.activity_main);
+        tvStatus = findViewById(R.id.tvStatus);
+        tvSpeed = findViewById(R.id.tvSpeed);
+        btnPower = findViewById(R.id.btnPower);
+        btnConn = findViewById(R.id.btnConn);
+        slider = findViewById(R.id.sliderSpeed);
+        chips = findViewById(R.id.chipGroup);
+        tilTimer = findViewById(R.id.tilTimer);
+        etTimer = findViewById(R.id.etTimer);
+        swLr = findViewById(R.id.swLr);
+        swUd = findViewById(R.id.swUd);
+        fan = new BleFan(this, this);
+        String[] opts = new String[13];
+        opts[0] = "不定时";
+        for (int i = 1; i <= 12; i++) {
+            opts[i] = i + " 小时";
+        }
+        etTimer.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, opts));
+        etTimer.setText(opts[0], false);
+        findViewById(R.id.btnTimer).setOnClickListener(v -> {
+            int i = Math.max(0, indexOf(opts, etTimer.getText().toString()));
+            fan.send(Proto.set(0x08, i == 0 ? 0x01 : 0xA0 + i));
+        });
+        btnConn.setOnClickListener(v -> {
+            if (fan.isConnected()) {
+                fan.close();
+                setConn(false);
+            } else {
+                fan.connect();
+            }
+        });
+        btnPower.setOnClickListener(v -> {
+            boolean on = btnPower.getTag() != null && (int) btnPower.getTag() == 0x02;
+            fan.send(Proto.set(0x01, on ? 0x01 : 0x02));
+        });
+        slider.addOnChangeListener((sl, value, fromUser) -> tvSpeed.setText(String.valueOf((int) value)));
+        slider.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
+            @Override
+            public void onStartTrackingTouch(@NonNull Slider s) {
+                dragging = true;
+            }
+            @Override
+            public void onStopTrackingTouch(@NonNull Slider s) {
+                dragging = false;
+                fan.send(Proto.set(0x02, (int) s.getValue()));
+            }
+        });
+        findViewById(R.id.btnMinus).setOnClickListener(v -> {
+            int v2 = Math.max(1, (int) slider.getValue() - 1);
+            slider.setValue(v2);
+            fan.send(Proto.set(0x02, v2));
+        });
+        findViewById(R.id.btnPlus).setOnClickListener(v -> {
+            int v2 = Math.min(32, (int) slider.getValue() + 1);
+            slider.setValue(v2);
+            fan.send(Proto.set(0x02, v2));
+        });
+        for (int i = 0; i < MODE_NAMES.length; i++) {
+            Chip c = new Chip(this);
+            c.setText(MODE_NAMES[i]);
+            c.setCheckable(true);
+            c.setTag(MODE_IDS[i]);
+            c.setId(View.generateViewId());
+            chips.addView(c);
+        }
+        chips.setOnCheckedStateChangeListener((g, ids) -> {
+            if (ids.isEmpty()) {
+                return;
+            }
+            Chip c = g.findViewById(ids.get(0));
+            if (c != null && c.getTag() != null) {
+                fan.send(Proto.set(0x04, (int) c.getTag()));
+            }
+        });
+        swLr.setOnCheckedChangeListener((b, on) -> {
+            oscLr = on;
+            fan.send(Proto.set(0x03, on ? 0x12 : 0x11));
+        });
+        swUd.setOnCheckedChangeListener((b, on) -> {
+            oscUd = on;
+            fan.send(Proto.set(0x03, on ? 0x22 : 0x21));
+        });
+        requestPerms();
+    }
+    private int indexOf(String[] a, String s) {
+        for (int i = 0; i < a.length; i++) {
+            if (a[i].equals(s)) {
+                return i;
+            }
+        }
+        return 0;
+    }
+    private void requestPerms() {
+        if (Build.VERSION.SDK_INT >= 31) {
+            ActivityCompat.requestPermissions(this, new String[]{
+                    Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT}, 1);
+        } else {
+            ActivityCompat.requestPermissions(this, new String[]{
+                    Manifest.permission.ACCESS_FINE_LOCATION}, 1);
+        }
+    }
+    @Override
+    public void onRequestPermissionsResult(int code, @NonNull String[] p, @NonNull int[] r) {
+        super.onRequestPermissionsResult(code, p, r);
+        boolean ok = true;
+        for (int v : r) {
+            if (v != PackageManager.PERMISSION_GRANTED) {
+                ok = false;
+            }
+        }
+        if (ok) {
+            fan.connect();
+        } else {
+            tvStatus.setText("未授权蓝牙权限");
+        }
+    }
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        fan.close();
+    }
+    @Override
+    public void onLog(String msg) {
+        tvStatus.setText(msg);
+    }
+    @Override
+    public void onState(int[] st) {
+        if (st.length < 4) {
+            return;
+        }
+        boolean power = st[0] == 0x02;
+        btnPower.setTag(st[0]);
+        btnPower.setText(power ? "运行中" : "已关机");
+        int speed = st[1];
+        tvSpeed.setText(String.valueOf(speed));
+        if (!dragging && speed >= 1 && speed <= 32) {
+            slider.setValue(speed);
+        }
+        bound = true;
+        int mode = st[3];
+        for (int i = 0; i < chips.getChildCount(); i++) {
+            Chip c = (Chip) chips.getChildAt(i);
+            if (c.getTag() != null && (int) c.getTag() == mode) {
+                c.setChecked(true);
+            }
+        }
+    }
+    @Override
+    public void onConn(boolean ok) {
+        setConn(ok);
+        if (ok) {
+            tvStatus.setText("已连接 " + BleFan.MAC);
+        }
+    }
+    private void setConn(boolean ok) {
+        btnConn.setText(ok ? "断开" : "连接");
+    }
+}

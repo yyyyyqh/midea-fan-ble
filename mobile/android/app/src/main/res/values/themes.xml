@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.FanBle" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#38BDF8</item>
+        <item name="colorOnPrimary">#0B1220</item>
+        <item name="colorPrimaryContainer">#0E4C63</item>
+        <item name="colorOnPrimaryContainer">#C8EFFF</item>
+        <item name="colorSecondary">#7DD3FC</item>
+        <item name="colorSurface">#14171C</item>
+        <item name="colorOnSurface">#E8EAED</item>
+        <item name="colorSurfaceVariant">#242A32</item>
+        <item name="colorOnSurfaceVariant">#9AA4B1</item>
+        <item name="colorSurfaceContainer">#1D2229</item>
+        <item name="android:statusBarColor">#14171C</item>
+        <item name="android:navigationBarColor">#14171C</item>
+    </style>
+</resources>

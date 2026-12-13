@@ -7,3 +7,9 @@ dec_*.wxapkg
 *.log
 .venv/
 fan_app.log
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+captures/

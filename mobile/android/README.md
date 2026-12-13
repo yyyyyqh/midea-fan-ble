@@ -1,0 +1,56 @@
+# 手机端（Android）构建与安装
+
+纯 Java + XML + Material Components（Material 3 主题），不依赖 Android Studio，也不需要 Kotlin/Compose。
+
+## 环境要求
+
+- JDK 17（`JAVA_HOME` 指向它）
+- Android SDK：`platforms/android-34`、`build-tools/34.0.0`、`platform-tools`
+- Gradle 8.7（本仓库用本地解压的 gradle，不用 wrapper）
+- AGP 8.5.2，`compileSdk 34 / minSdk 26 / targetSdk 34`
+
+腾讯镜像很快（8~60MB/s），`dl.google.com` 只有 75~100KB/s，国内务必走镜像：
+
+- `https://mirrors.cloud.tencent.com/AndroidSDK/build-tools_r34-windows.zip`
+- `https://mirrors.cloud.tencent.com/AndroidSDK/platform-34-ext7_r03.zip`（注意是 ext7，`platform-34_r03.zip` 在镜像上是 404）
+- `https://mirrors.cloud.tencent.com/AndroidSDK/platform-tools-latest-windows.zip`
+- `https://mirrors.cloud.tencent.com/gradle/gradle-8.7-bin.zip`
+
+依赖解析走阿里云：`https://maven.aliyun.com/repository/{google,public,gradle-plugin}`。
+
+## 构建
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-17.0.16.8-hotspot"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+.\scripts\build_apk.ps1
+```
+
+产物：`mobile\android\app\build\outputs\apk\debug\app-debug.apk`（约 5.3MB）。
+
+## 安装到手机
+
+无线调试（手机和电脑同一 WiFi）：
+
+```powershell
+adb pair 192.168.0.14:43423 <配对码>
+adb connect 192.168.0.14:46888
+adb -s <序列号> install -r app-debug.apk
+adb -s <序列号> shell am start -n com.yingqihao.fanble/.MainActivity
+```
+
+装好后首次启动需要在系统弹窗里允许「附近的设备」（Android 12+ 的 `BLUETOOTH_SCAN/CONNECT`），否则扫描不到 `CI_BLE_D90A`。
+
+## 代码结构
+
+- `Proto.java`：CRC16 查表、自反异或加解密、组帧、状态帧解析（与 `desktop/fan_app.py` 逐字节一致）
+- `BleFan.java`：扫描 → 连接 → 发现服务 → 串行写两个 CCCD → 查询；回调统一 `ui.post` 回主线程
+- `MainActivity.java`：Material 3 界面（电源、风速滑条、模式 chip、定时、左右/上下摇头开关）
+
+## 踩过的坑（改代码前必读）
+
+1. **CRC 只算前 `10 + len` 字节**，Java 里必须 `crc16(Arrays.copyOf(f, 10 + n))`，把两个 CRC 占位字节也算进去会导致设备静默丢弃所有指令。
+2. **BLE 回调在 Binder 线程**，直接碰 UI 会 `CalledFromWrongThreadException`，全部 `ui.post(...)`。
+3. **两个 CCCD 必须串行写**，并发写第二个必失败；在 `onDescriptorWrite` 里写下一个。
+4. **API 33+ 只认 `onCharacteristicChanged(gatt, ch, value)`**，旧签名收不到通知。
+5. 设备写特征 `0xAE3B` 只支持 `WRITE_TYPE_DEFAULT`（带响应）。

@@ -17,7 +17,7 @@
 | 上下摇头 | 已实机验证 | `0x03`，`22` 开 / `21` 关；设备不回读该状态位 |
 | 驱蚊 / 氛围灯 | 该机型不支持 | 下发无响应 |
 | 电脑程序 | 可用 | Python + tkinter + bleak |
-| 手机 APP | 未开始 | 目录已预留，协议可直接复用 |
+| 手机 APP | 可用，已装机实测 | Java + XML + Material 3，APK 见 `mobile/prebuilt/` |
 
 ## 仓库结构
 
@@ -32,8 +32,12 @@
 │   ├── fan_app.py            tkinter 界面 + bleak 通信
 │   ├── crc_table.txt         协议用的 256 项 CRC16 查表
 │   └── 启动风扇控制.cmd       双击启动，不留黑窗口
-├── mobile/                   手机 APP（预留）
-│   └── README.md             安卓实现方案、协议移植点、目录约定
+├── mobile/                   手机 APP（Android，Material 3）
+│   ├── README.md             方案说明、协议移植点
+│   ├── android/              可直接构建的 Gradle 工程（纯 Java + XML，无需 Android Studio）
+│   └── prebuilt/app-debug.apk 已构建好的安装包，可直接 adb install
+├── scripts/
+│   └── build_apk.ps1         一键设置 JAVA_HOME/ANDROID_HOME 并打包 APK
 └── tools/                    逆向与调试脚本
     ├── decrypt_pc_wxapkg.py  PC 微信 wxapkg 解密
     ├── unwxapkg.py           wxapkg 解包
@@ -60,6 +64,17 @@ python desktop/fan_app.py
 ```
 
 程序会自动连接固定 MAC 地址的设备，状态每 3 秒回读一次，界面上显示的都是设备自己回报的值。
+
+## 手机 APP
+
+现成安装包：`mobile/prebuilt/app-debug.apk`（包名 `com.yingqihao.fanble`），或自己重新构建：
+
+```powershell
+.\scripts\build_apk.ps1
+adb install -r mobile\prebuilt\app-debug.apk
+```
+
+界面是 Material 3 暗色：顶部连接状态，电源大按钮，风速滑条 ± 按钮（1~32），模式 chip（智能/宝宝/正常/暴风），定时下拉 + 设定，底部左右/上下摇头开关。构建细节和踩过的坑见 `mobile/android/README.md`。
 
 ## 摇头
 

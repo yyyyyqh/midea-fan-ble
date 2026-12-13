@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">美菱循环扇</string>
+    <string name="connecting">正在连接…</string>
+    <string name="connect">连接</string>
+    <string name="off">已关机</string>
+    <string name="speed">风速</string>
+    <string name="mode">模式</string>
+    <string name="timer">定时关机</string>
+    <string name="set">设定</string>
+    <string name="osc">摇头</string>
+    <string name="osc_lr">左右摇头</string>
+    <string name="osc_ud">上下摇头</string>
+    <string name="osc_hint">设备不回读摇头状态，开关只代表最后一次下发的指令。</string>
+</resources>
