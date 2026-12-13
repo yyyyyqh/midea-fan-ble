@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.wxapkg
+unpacked*/
+js_mods/
+dec_*.wxapkg
+*.log
+.venv/
