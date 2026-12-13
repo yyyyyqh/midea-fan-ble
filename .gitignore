@@ -6,3 +6,4 @@ js_mods/
 dec_*.wxapkg
 *.log
 .venv/
+fan_app.log

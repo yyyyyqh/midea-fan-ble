@@ -16,6 +16,15 @@ FG = "#e8eaed"
 DIM = "#8b939e"
 ACCENT = "#38bdf8"
 BTN = "#2a323d"
+LOG = os.path.join(BASE, "fan_app.log")
+
+def wlog(msg):
+    try:
+        import datetime
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write("%s %s\n" % (datetime.datetime.now().strftime("%H:%M:%S"), msg))
+    except Exception:
+        pass
 
 def crc16(data):
     n = 0
@@ -56,9 +65,10 @@ class FanLink:
             addr = int(ADDR.replace(":", ""), 16)
             async def run():
                 dev = await BluetoothLEDevice.from_bluetooth_address_async(addr)
-                svcs = await dev.get_gatt_services_async(BluetoothCacheMode.CACHED)
-                for s in svcs:
-                    await s.get_characteristics_async(BluetoothCacheMode.CACHED)
+                res = await dev.get_gatt_services_async(BluetoothCacheMode.CACHED)
+                for s in res.services:
+                    cres = await s.get_characteristics_async(BluetoothCacheMode.CACHED)
+                    list(getattr(cres, "characteristics", []))
             self.loop.run_until_complete(run()) if not self.loop.is_running() else asyncio.run(run())
         except Exception as e:
             self.on_log("缓存刷新跳过: %s" % e)
@@ -71,14 +81,30 @@ class FanLink:
     async def _connect(self):
         if self.connected:
             return
-        self.client = BleakClient(ADDR, timeout=25)
-        await self.client.connect()
-        await self.client.start_notify(AE3C, self._notify)
-        await self.client.start_notify(AE3D, self._notify)
-        self.connected = True
-        self.on_log("已连接 %s" % ADDR)
-        self.on_conn(True)
-        await self._query()
+        last = None
+        for i in range(3):
+            try:
+                self.client = BleakClient(ADDR, timeout=25)
+                await self.client.connect()
+                await self.client.start_notify(AE3C, self._notify)
+                await self.client.start_notify(AE3D, self._notify)
+                self.connected = True
+                self.on_log("已连接 %s" % ADDR)
+                self.on_conn(True)
+                await self._query()
+                return
+            except Exception as e:
+                last = e
+                self.on_log("连接失败 %d/3: %s" % (i + 1, e))
+                try:
+                    if self.client:
+                        await self.client.disconnect()
+                except Exception:
+                    pass
+                self.client = None
+                await asyncio.sleep(1.5)
+        self.on_conn(False)
+        self.on_log("连不上 %s：%s（确认风扇通电、在附近，别被手机占着）" % (ADDR, last))
 
     async def _disconnect(self):
         if self.client:
@@ -150,6 +176,7 @@ class App:
         self.tick()
 
     def log(self, msg):
+        wlog(msg)
         self.root.after(0, lambda: self.status.config(text=msg))
 
     def on_conn(self, ok):
@@ -319,6 +346,12 @@ class App:
         self.root.after(3000, self.tick)
 
 if __name__ == "__main__":
-    root = tk.Tk()
-    App(root)
-    root.mainloop()
+    import traceback
+    wlog("启动")
+    try:
+        root = tk.Tk()
+        App(root)
+        root.mainloop()
+        wlog("正常退出")
+    except Exception:
+        wlog("崩溃:\n" + traceback.format_exc())
