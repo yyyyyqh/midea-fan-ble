@@ -9,14 +9,7 @@ AE3D = "0000ae3d-0000-1000-8000-00805f9b34fb"
 BASE = os.path.dirname(os.path.abspath(__file__))
 CRC_TABLE = eval(open(os.path.join(BASE, "crc_table.txt")).read())
 MODES = [(0x01, "智能"), (0x02, "宝宝"), (0x03, "正常"), (0x06, "暴风")]
-TESTS = [
-    (1, "左右摇头", [(0x03, 0x12)], [(0x03, 0x11)]),
-    (2, "上下摇头", [(0x03, 0x22)], [(0x03, 0x21)]),
-    (3, "先角度后左右", [(0x06, 0x2D), (0x05, 0x2D), (0x03, 0x12)], [(0x03, 0x11)]),
-    (4, "3D 摇头", [(0x15, 0x02)], [(0x15, 0x01)]),
-    (5, "风向通用开", [(0x03, 0x02)], [(0x03, 0x01)]),
-    (6, "左右上下同开", [(0x03, 0x32)], [(0x03, 0x31)]),
-]
+AXES = [("lr", "左右摇头", 0x12, 0x11), ("ud", "上下摇头", 0x22, 0x21)]
 BG = "#14171c"
 CARD = "#1d2229"
 FG = "#e8eaed"
@@ -66,7 +59,7 @@ class FanLink:
                 svcs = await dev.get_gatt_services_async(BluetoothCacheMode.CACHED)
                 for s in svcs:
                     await s.get_characteristics_async(BluetoothCacheMode.CACHED)
-            self.loop.run_until_complete(run())
+            self.loop.run_until_complete(run()) if not self.loop.is_running() else asyncio.run(run())
         except Exception as e:
             self.on_log("缓存刷新跳过: %s" % e)
 
@@ -192,8 +185,8 @@ class App:
     def build(self):
         self.root.title("美菱循环扇 · 蓝牙控制")
         self.root.configure(bg=BG)
-        self.root.geometry("430x880")
-        self.root.minsize(420, 860)
+        self.root.geometry("430x760")
+        self.root.minsize(420, 740)
         top = tk.Frame(self.root, bg=BG)
         top.pack(fill="x", padx=20, pady=(18, 8))
         self.dot = tk.Label(top, text="●", bg=BG, fg="#ef4444", font=("Microsoft YaHei UI", 12))
@@ -255,24 +248,25 @@ class App:
         self.btn_off.pack(side="right")
         card5 = tk.Frame(self.root, bg=CARD)
         card5.pack(fill="x", padx=18, pady=(10, 18))
-        tk.Label(card5, text="摇头测试（设备不回报真实状态，用眼睛看风扇动作）", bg=CARD, fg=DIM,
-                 anchor="w", font=("Microsoft YaHei UI", 9)).pack(fill="x", padx=14, pady=(12, 4))
-        self.lbl_test = tk.Label(card5, text="每次点击交替发送 开 / 关", bg=CARD, fg=ACCENT,
-                                 anchor="w", font=("Microsoft YaHei UI", 9))
-        self.lbl_test.pack(fill="x", padx=14, pady=(0, 8))
-        grow = tk.Frame(card5, bg=CARD)
-        grow.pack(fill="x", padx=10, pady=(0, 14))
-        self.test_btns = {}
-        self.test_on = {}
-        for idx, (num, name, _, _) in enumerate(TESTS):
-            b = self.mkbtn(grow, "测试%d %s" % (num, name), lambda n=num: self.run_test(n),
-                           width=12, height=1)
-            b.grid(row=idx // 2, column=idx % 2, padx=4, pady=4, sticky="ew")
-            b.config(font=("Microsoft YaHei UI", 9), bg=BTN)
-            self.test_btns[num] = b
-            self.test_on[num] = False
-        grow.columnconfigure(0, weight=1)
-        grow.columnconfigure(1, weight=1)
+        tk.Label(card5, text="摇头（设备不回读状态，按本地记录显示）", bg=CARD, fg=DIM,
+                 anchor="w", font=("Microsoft YaHei UI", 9)).pack(fill="x", padx=14, pady=(12, 6))
+        self.osc_state = {"lr": False, "ud": False}
+        self.osc_btns = {}
+        for key, name, _, _ in AXES:
+            row = tk.Frame(card5, bg=CARD)
+            row.pack(fill="x", padx=14, pady=3)
+            tk.Label(row, text=name, bg=CARD, fg=FG, width=8, anchor="w",
+                     font=("Microsoft YaHei UI", 10)).pack(side="left")
+            b_on = self.mkbtn(row, "开", lambda k=key: self.set_osc(k, True), width=5, height=1)
+            b_off = self.mkbtn(row, "关", lambda k=key: self.set_osc(k, False), width=5, height=1)
+            b_on.config(bg=BTN, font=("Microsoft YaHei UI", 9))
+            b_off.config(bg=BTN, font=("Microsoft YaHei UI", 9))
+            b_on.pack(side="right", padx=4)
+            b_off.pack(side="right", padx=4)
+            self.osc_btns[key] = (b_on, b_off)
+        self.lbl_osc = tk.Label(card5, text="左右：关 · 上下：关", bg=CARD, fg=DIM, anchor="w",
+                                font=("Microsoft YaHei UI", 9))
+        self.lbl_osc.pack(fill="x", padx=14, pady=(6, 12))
 
     def toggle_conn(self):
         if self.link.connected:
@@ -307,18 +301,17 @@ class App:
         i = self.timer.current()
         self.link.set(0x08, [0x01 if i == 0 else 0xA0 + i])
 
-    def run_test(self, num):
-        num_, name, on_steps, off_steps = [t for t in TESTS if t[0] == num][0]
-        turn_on = not self.test_on[num]
-        steps = on_steps if turn_on else off_steps
-        self.test_on[num] = turn_on
-        desc = " ".join("%02X/%02X" % (f, v) for f, v in steps)
-        self.lbl_test.config(text="测试%d %s · 已发 %s · %s" % (num, name, desc, "开" if turn_on else "关"),
-                             fg=ACCENT if turn_on else DIM)
-        b = self.test_btns[num]
-        b.config(bg=ACCENT if turn_on else BTN, fg="#0b1220" if turn_on else FG,
-                 text="测试%d %s %s" % (num, name, "✓" if turn_on else ""))
-        self.link.set_seq(steps)
+    def set_osc(self, key, on):
+        item = [a for a in AXES if a[0] == key][0]
+        val = item[2] if on else item[3]
+        self.osc_state[key] = on
+        b_on, b_off = self.osc_btns[key]
+        b_on.config(bg=ACCENT if on else BTN, fg="#0b1220" if on else FG)
+        b_off.config(bg=ACCENT if not on else BTN, fg="#0b1220" if not on else FG)
+        self.lbl_osc.config(text="左右：%s · 上下：%s" % (
+            "开" if self.osc_state["lr"] else "关", "开" if self.osc_state["ud"] else "关"))
+        self.log("%s · 已发 03/%02X" % (item[1], val))
+        self.link.set_seq([(0x03, val)])
 
     def tick(self):
         if self.link.connected:
