@@ -33,6 +33,7 @@ public class BleFan {
         void onLog(String msg);
         void onState(int[] st);
         void onConn(boolean ok);
+        void onFrame(boolean tx, byte[] data);
     }
     private final Context ctx;
     private final Listener cb;
@@ -217,6 +218,8 @@ public class BleFan {
         if (raw == null) {
             return;
         }
+        byte[] copy = raw.clone();
+        ui.post(() -> cb.onFrame(false, copy));
         int[] st = Proto.parseState(raw);
         if (st != null) {
             ui.post(() -> cb.onState(st));
@@ -248,6 +251,10 @@ public class BleFan {
         }
         Log.d(TAG, "write len=" + f.length + " ok=" + ok + " left=" + queue.size());
         final boolean sent = ok;
+        if (ok) {
+            byte[] copy = f.clone();
+            ui.post(() -> cb.onFrame(true, copy));
+        }
         wk.postDelayed(() -> {
             if (!sent) {
                 writing = false;

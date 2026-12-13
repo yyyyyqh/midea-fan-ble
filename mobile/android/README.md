@@ -56,3 +56,10 @@ adb -s <序列号> shell am start -n com.yingqihao.fanble/.MainActivity
 5. 设备写特征 `0xAE3B` 只支持 `WRITE_TYPE_DEFAULT`（带响应）。
 6. **滑块值要以设备回报为准**：± 按钮不能读 `slider.getValue()`，否则一旦两者不同步（比如拖拽手势被 NestedScrollView 抢走、`onStopTrackingTouch` 没回调，`dragging` 卡死），点减号会从 1 直接减到 1。现在用 `curSpeed` 保存设备回报值，另加「拖拽超过 1.2 秒自动解除 dragging」兜底。
 7. 滑块要加 `android:stepSize="1"`，否则能拖出小数，显示取整后和实际下发值对不上。
+## 界面结构
+
+`activity_main.xml` 是「工具栏 + 内容区 + 底部导航」三段式：内容区是个 `FrameLayout`，里面 `pageHome`（NestedScrollView，全部控制卡片）和 `pageLog`（日志页）叠放，靠 `BottomNavigationView` 切 `visibility`，不用 Fragment，也不重建界面。
+
+日志页顶部一排 Chip 做筛选：全部 / 发送 / 接收 / 信息。数据来自 `BleFan.Listener.onFrame(tx, data)`（收发帧，`Proto.crypt` 解出来的明文十六进制 + 功能名）和 `onLog`（连接、扫描等信息）。缓冲区最多 500 条，存在静态 List 里，切页不丢；支持一键复制和清空。
+
+顺手修掉的老问题：状态帧同步模式 chip 时，`ChipGroup` 的选中回调会在 `applying` 复位之后才触发，导致每次刷新都回发一条 `0x04`。现在额外加 600ms 的 `modeSyncAt` 静默窗口。
