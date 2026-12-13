@@ -36,9 +36,8 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
     private boolean applying = false;
     private boolean oscLr = false;
     private boolean oscUd = false;
-    private int angleLr = 0x1E;
-    private int angleUd = 0x1E;
-    private long angleTapAt = 0;
+    private int angleLr = 0;
+    private int angleUd = 0;
     private int curSpeed = 1;
     private long touchAt = 0;
     private boolean dragging = false;
@@ -46,6 +45,9 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
     private static final String[] MODE_NAMES = {"智能", "宝宝", "正常", "暴风"};
     private static final String[] ANGLE_NAMES = {"30°", "45°", "60°", "90°", "120°"};
     private static final String[] ANGLE_NAMES_UD = {"30°", "45°", "60°", "90°", "120°", "180°"};
+    private static final int[] ANGLE_VALS = {0x1E, 0x2D, 0x3C, 0x5A, 0x78};
+    private static final int[] ANGLE_VALS_UD = {0x1E, 0x2D, 0x3C, 0x5A, 0x78, 0xB4};
+    private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
     @Override
     protected void onCreate(Bundle s) {
         super.onCreate(s);
@@ -129,6 +131,9 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
             prefs.edit().putBoolean("lr", on).apply();
             if (!applying) {
                 fan.send(Proto.set(0x03, on ? 0x12 : 0x11));
+                if (on) {
+                    resendAngle(0x05, 400);
+                }
             }
         });
         swUd.setOnCheckedChangeListener((b, on) -> {
@@ -136,6 +141,9 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
             prefs.edit().putBoolean("ud", on).apply();
             if (!applying) {
                 fan.send(Proto.set(0x03, on ? 0x22 : 0x21));
+                if (on) {
+                    resendAngle(0x06, 400);
+                }
             }
         });
         buildAngleChips(chipsAngleLr, 0x05);
@@ -144,6 +152,8 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         swLr.setChecked(prefs.getBoolean("lr", false));
         swUd.setChecked(prefs.getBoolean("ud", false));
         applying = false;
+        restoreAngle(chipsAngleLr, prefs.getInt("lrAng", 0));
+        restoreAngle(chipsAngleUd, prefs.getInt("udAng", 0));
         requestPerms();
     }
     private void buildAngleChips(ChipGroup g, int funcId) {
@@ -153,7 +163,7 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
             Chip c = new Chip(this);
             c.setText(names[i]);
             c.setCheckable(true);
-            c.setTag(i + 1);
+            c.setTag(i);
             c.setId(View.generateViewId());
             g.addView(c);
         }
@@ -166,51 +176,46 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
             if (c == null || c.getTag() == null) {
                 return;
             }
-            int lv = (int) c.getTag();
-            if (funcId == 0x05) {
-                angleLr = lv;
+            int idx = (int) c.getTag();
+            int func = funcId;
+            if (func == 0x05) {
+                angleLr = idx;
             } else {
-                angleUd = lv;
+                angleUd = idx;
             }
+            prefs.edit().putInt(func == 0x05 ? "lrAng" : "udAng", idx).apply();
             if (!applying) {
-                angleTapAt = System.currentTimeMillis();
-                fan.send(Proto.set(funcId, lv));
+                sendAngle(func, idx);
             }
         });
     }
-    private int toLevel(int v) {
-        switch (v) {
-            case 0x1E:
-                return 1;
-            case 0x2D:
-                return 2;
-            case 0x3C:
-                return 3;
-            case 0x5A:
-                return 4;
-            case 0x78:
-                return 5;
-            case 0xB4:
-                return 6;
-            default:
-                return (v >= 1 && v <= 6) ? v : 0;
-        }
-    }
-    private void syncAngle(ChipGroup g, int raw) {
-        int lv = toLevel(raw);
-        if (lv == 0) {
+    private void sendAngle(int func, int idx) {
+        int[] vals = func == 0x06 ? ANGLE_VALS_UD : ANGLE_VALS;
+        if (idx < 0 || idx >= vals.length) {
             return;
         }
-        for (int i = 0; i < g.getChildCount(); i++) {
-            Chip c = (Chip) g.getChildAt(i);
-            if (c.getTag() != null && (int) c.getTag() == lv && !c.isChecked()) {
-                boolean old = applying;
-                applying = true;
-                g.check(c.getId());
-                applying = old;
-                return;
-            }
+        fan.send(Proto.set(func, vals[idx]));
+        boolean on = func == 0x05 ? oscLr : oscUd;
+        if (on) {
+            h.postDelayed(() -> fan.send(Proto.set(func, vals[idx])), 350);
         }
+    }
+    private void resendAngle(int func, long delay) {
+        int idx = func == 0x05 ? angleLr : angleUd;
+        int[] vals = func == 0x06 ? ANGLE_VALS_UD : ANGLE_VALS;
+        if (idx < 0 || idx >= vals.length) {
+            return;
+        }
+        h.postDelayed(() -> fan.send(Proto.set(func, vals[idx])), delay);
+    }
+    private void restoreAngle(ChipGroup g, int idx) {
+        if (idx < 0 || idx >= g.getChildCount()) {
+            return;
+        }
+        boolean old = applying;
+        applying = true;
+        g.check(g.getChildAt(idx).getId());
+        applying = old;
     }
     private void stepSpeed(int delta) {
         int v2 = Math.max(1, Math.min(32, curSpeed + delta));
@@ -280,12 +285,6 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
             tvSpeed.setText(String.valueOf(speed));
         }
         int mode = st[3];
-        if (st.length > 5 && System.currentTimeMillis() - angleTapAt > 2000) {
-            angleUd = st[4];
-            angleLr = st[5];
-            syncAngle(chipsAngleUd, st[4]);
-            syncAngle(chipsAngleLr, st[5]);
-        }
         boolean old = applying;
         applying = true;
         for (int i = 0; i < chips.getChildCount(); i++) {
@@ -307,3 +306,4 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         btnConn.setText(ok ? "断开" : "连接");
     }
 }
+
