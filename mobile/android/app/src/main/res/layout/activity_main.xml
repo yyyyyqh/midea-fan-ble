@@ -85,15 +85,15 @@
                             android:focusable="true">
                             <FrameLayout
                                 android:id="@+id/corePower"
-                                android:layout_width="48dp"
-                                android:layout_height="48dp"
+                                android:layout_width="54dp"
+                                android:layout_height="54dp"
                                 android:layout_gravity="center"
                                 android:background="@drawable/power_core_off"
                                 android:duplicateParentState="true">
                                 <ImageView
                                     android:id="@+id/ivPower"
-                                    android:layout_width="24dp"
-                                    android:layout_height="24dp"
+                                    android:layout_width="32dp"
+                                    android:layout_height="32dp"
                                     android:layout_gravity="center"
                                     android:duplicateParentState="true"
                                     android:src="@drawable/ic_power" />

@@ -2,7 +2,6 @@ package com.yingqihao.fanble;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.os.SystemClock;
 import android.util.AttributeSet;
@@ -13,7 +12,7 @@ public class RibbonRingView extends View {
     private static final float[] HEAD = {0f, 180f};
     private static final int[] DIR = {1, -1};
     private static final int[] WAVES = {3, 2};
-    private static final float[] AMP = {6.0f, 3.8f};
+    private static final float[] AMP = {2.4f, 1.5f};
     private static final float[] SPAN = {160f, 210f};
     private static final float[] WIDTH = {3.2f, 2.2f};
     private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -52,23 +51,17 @@ public class RibbonRingView extends View {
         float w = WIDTH[b] * dpf;
         float x0 = 0f;
         float y0 = 0f;
-        float hx = 0f;
-        float hy = 0f;
         for (int i = 0; i <= SEG; i++) {
             float t = i / (float) SEG;
             float a = (float) Math.toRadians(head - DIR[b] * t * SPAN[b]);
             float r = r0 + amp * (float) Math.sin(WAVES[b] * a + b * 1.1f);
             float x1 = cx + (float) Math.cos(a) * r;
             float y1 = cy + (float) Math.sin(a) * r;
-            if (i == 0) {
-                hx = x1;
-                hy = y1;
-            }
             if (i > 0) {
-                float fade = (float) Math.pow(1f - t, 1.5f) * inten;
+                float fade = (float) Math.pow(Math.sin(Math.PI * (1f - t)), 0.7f) * inten;
                 glow.setColor(0xFF5FD8FF);
-                glow.setAlpha((int) Math.min(255, 90 * fade));
-                glow.setStrokeWidth(w * (1f - 0.35f * t) * 2.6f);
+                glow.setAlpha((int) Math.min(255, 75 * fade));
+                glow.setStrokeWidth(w * (1f - 0.35f * t) * 1.9f);
                 cv.drawLine(x0, y0, x1, y1, glow);
                 core.setColor(t < 0.08f ? 0xFFFFFFFF : 0xFF9FEBFF);
                 core.setAlpha((int) Math.min(255, 235 * fade));
@@ -78,10 +71,6 @@ public class RibbonRingView extends View {
             x0 = x1;
             y0 = y1;
         }
-        core.setStyle(Paint.Style.FILL);
-        core.setColor(Color.WHITE);
-        core.setAlpha((int) Math.min(255, 240 * inten));
-        cv.drawCircle(hx, hy, w * 0.55f, core);
         core.setStyle(Paint.Style.STROKE);
     }
     private void tick() {
