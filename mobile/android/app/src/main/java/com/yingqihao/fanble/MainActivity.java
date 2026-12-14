@@ -34,6 +34,7 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
     private View corePower;
     private ImageView ivPower;
     private RibbonRingView ringFx;
+    private final boolean[] oscOpen = new boolean[2];
     private TextView tvPower;
     private MaterialButton btnConn;
     private Slider slider;
@@ -319,6 +320,10 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
             stopRings();
         }
         ringFx.setRunning(on);
+        if (!on) {
+            oscOpen[0] = false;
+            oscOpen[1] = false;
+        }
     }
     private void startRings() {
         if (anim1 != null) {
@@ -399,12 +404,19 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
                     return;
                 }
                 int tag = (int) x.getTag();
+                int idx = funcId == 0x05 ? 0 : 1;
                 if (tag < 0) {
                     fan.send(Proto.set(0x03, funcId == 0x05 ? 0x11 : 0x21));
+                    oscOpen[idx] = false;
                     return;
                 }
-                fan.send(Proto.set(0x03, funcId == 0x05 ? 0x12 : 0x22));
-                h.postDelayed(() -> fan.send(Proto.set(funcId, tag)), 350);
+                if (oscOpen[idx]) {
+                    fan.send(Proto.set(funcId, tag));
+                } else {
+                    fan.send(Proto.set(0x03, funcId == 0x05 ? 0x12 : 0x22));
+                    h.postDelayed(() -> fan.send(Proto.set(funcId, tag)), 300);
+                    oscOpen[idx] = true;
+                }
             });
         }
     }
