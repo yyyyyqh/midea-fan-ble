@@ -38,25 +38,19 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
     private ChipGroup chips;
     private TextInputLayout tilTimer;
     private MaterialAutoCompleteTextView etTimer;
-    private MaterialSwitch swLr;
-    private MaterialSwitch swUd;
     private ChipGroup chipsAngleLr;
     private ChipGroup chipsAngleUd;
     private SharedPreferences prefs;
     private boolean applying = false;
-    private boolean oscLr = false;
-    private boolean oscUd = false;
-    private int angleLr = 0;
-    private int angleUd = 0;
     private int curSpeed = 1;
     private long touchAt = 0;
     private boolean dragging = false;
     private static final int[] MODE_IDS = {0x01, 0x02, 0x03, 0x06};
     private static final String[] MODE_NAMES = {"智能", "宝宝", "正常", "暴风"};
-    private static final String[] ANGLE_NAMES = {"30°", "45°", "60°", "90°", "120°"};
-    private static final String[] ANGLE_NAMES_UD = {"30°", "45°", "60°", "90°", "120°", "180°"};
-    private static final int[] ANGLE_VALS = {0x1E, 0x2D, 0x3C, 0x5A, 0x78};
-    private static final int[] ANGLE_VALS_UD = {0x1E, 0x2D, 0x3C, 0x5A, 0x78, 0xB4};
+    private static final String[] ANGLE_NAMES = {"30°", "60°", "90°", "120°"};
+    private static final String[] ANGLE_NAMES_UD = {"30°", "60°", "90°", "120°", "180°"};
+    private static final int[] ANGLE_VALS = {0x1E, 0x3C, 0x5A, 0x78};
+    private static final int[] ANGLE_VALS_UD = {0x1E, 0x3C, 0x5A, 0x78, 0xB4};
     private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
     private static final int KIND_TX = 0;
     private static final int KIND_RX = 1;
@@ -93,8 +87,6 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         chips = findViewById(R.id.chipGroup);
         tilTimer = findViewById(R.id.tilTimer);
         etTimer = findViewById(R.id.etTimer);
-        swLr = findViewById(R.id.swLr);
-        swUd = findViewById(R.id.swUd);
         chipsAngleLr = findViewById(R.id.chipsAngleLr);
         chipsAngleUd = findViewById(R.id.chipsAngleUd);
         prefs = getSharedPreferences("fan", MODE_PRIVATE);
@@ -163,96 +155,55 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
                 fan.send(Proto.set(0x04, (int) c.getTag()));
             }
         });
-        swLr.setOnCheckedChangeListener((b, on) -> {
-            oscLr = on;
-            prefs.edit().putBoolean("lr", on).apply();
-            if (!applying) {
-                fan.send(Proto.set(0x03, on ? 0x12 : 0x11));
-                if (on) {
-                    resendAngle(0x05, 400);
-                }
-            }
-        });
-        swUd.setOnCheckedChangeListener((b, on) -> {
-            oscUd = on;
-            prefs.edit().putBoolean("ud", on).apply();
-            if (!applying) {
-                fan.send(Proto.set(0x03, on ? 0x22 : 0x21));
-                if (on) {
-                    resendAngle(0x06, 400);
-                }
-            }
-        });
-        buildAngleChips(chipsAngleLr, 0x05);
-        buildAngleChips(chipsAngleUd, 0x06);
-        applying = true;
-        swLr.setChecked(prefs.getBoolean("lr", false));
-        swUd.setChecked(prefs.getBoolean("ud", false));
-        applying = false;
-        restoreAngle(chipsAngleLr, prefs.getInt("lrAng", 0));
-        restoreAngle(chipsAngleUd, prefs.getInt("udAng", 0));
+        buildActionChips(chipsAngleLr, 0x05);
+        buildActionChips(chipsAngleUd, 0x06);
         requestPerms();
     }
-    private void buildAngleChips(ChipGroup g, int funcId) {
-        int max = funcId == 0x06 ? 6 : 5;
+    private void styleChip(Chip c) {
+        c.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f);
+        c.setChipStartPadding(8f);
+        c.setChipEndPadding(8f);
+        c.setEnsureMinTouchTargetSize(false);
+        c.setMinHeight(0);
+        c.setMinimumHeight(0);
+        c.setCheckedIconVisible(false);
+    }
+    private void buildActionChips(ChipGroup g, int funcId) {
+        int[] vals = funcId == 0x06 ? ANGLE_VALS_UD : ANGLE_VALS;
         String[] names = funcId == 0x06 ? ANGLE_NAMES_UD : ANGLE_NAMES;
-        for (int i = 0; i < max; i++) {
+        Chip off = new Chip(this);
+        styleChip(off);
+        off.setText(R.string.osc_off);
+        off.setCheckable(false);
+        off.setTag(-1);
+        off.setId(View.generateViewId());
+        g.addView(off);
+        for (int i = 0; i < vals.length; i++) {
             Chip c = new Chip(this);
+            styleChip(c);
             c.setText(names[i]);
-            c.setCheckable(true);
-            c.setTag(i);
+            c.setCheckable(false);
+            c.setTag(vals[i]);
             c.setId(View.generateViewId());
             g.addView(c);
         }
-        g.check(g.getChildAt(0).getId());
-        g.setOnCheckedStateChangeListener((grp, ids) -> {
-            if (ids.isEmpty()) {
-                return;
-            }
-            Chip c = grp.findViewById(ids.get(0));
-            if (c == null || c.getTag() == null) {
-                return;
-            }
-            int idx = (int) c.getTag();
-            int func = funcId;
-            if (func == 0x05) {
-                angleLr = idx;
-            } else {
-                angleUd = idx;
-            }
-            prefs.edit().putInt(func == 0x05 ? "lrAng" : "udAng", idx).apply();
-            if (!applying) {
-                sendAngle(func, idx);
-            }
+        g.setOnClickListener(v -> {
         });
-    }
-    private void sendAngle(int func, int idx) {
-        int[] vals = func == 0x06 ? ANGLE_VALS_UD : ANGLE_VALS;
-        if (idx < 0 || idx >= vals.length) {
-            return;
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View v = g.getChildAt(i);
+            v.setOnClickListener(x -> {
+                if (x.getTag() == null) {
+                    return;
+                }
+                int tag = (int) x.getTag();
+                if (tag < 0) {
+                    fan.send(Proto.set(0x03, funcId == 0x05 ? 0x11 : 0x21));
+                    return;
+                }
+                fan.send(Proto.set(0x03, funcId == 0x05 ? 0x12 : 0x22));
+                h.postDelayed(() -> fan.send(Proto.set(funcId, tag)), 350);
+            });
         }
-        fan.send(Proto.set(func, vals[idx]));
-        boolean on = func == 0x05 ? oscLr : oscUd;
-        if (on) {
-            h.postDelayed(() -> fan.send(Proto.set(func, vals[idx])), 350);
-        }
-    }
-    private void resendAngle(int func, long delay) {
-        int idx = func == 0x05 ? angleLr : angleUd;
-        int[] vals = func == 0x06 ? ANGLE_VALS_UD : ANGLE_VALS;
-        if (idx < 0 || idx >= vals.length) {
-            return;
-        }
-        h.postDelayed(() -> fan.send(Proto.set(func, vals[idx])), delay);
-    }
-    private void restoreAngle(ChipGroup g, int idx) {
-        if (idx < 0 || idx >= g.getChildCount()) {
-            return;
-        }
-        boolean old = applying;
-        applying = true;
-        g.check(g.getChildAt(idx).getId());
-        applying = old;
     }
     private void stepSpeed(int delta) {
         int v2 = Math.max(1, Math.min(32, curSpeed + delta));
@@ -477,6 +428,9 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         btnConn.setText(ok ? "断开" : "连接");
     }
 }
+
+
+
 
 
 

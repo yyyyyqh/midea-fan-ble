@@ -202,36 +202,46 @@
                             android:text="@string/osc"
                             android:textAppearance="?attr/textAppearanceTitleSmall"
                             android:textColor="?attr/colorOnSurfaceVariant" />
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/swLr"
-                            android:layout_width="match_parent"
+
+                        <TextView
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:padding="8dp"
+                            android:paddingHorizontal="8dp"
                             android:text="@string/osc_lr"
-                            android:textAppearance="?attr/textAppearanceBodyLarge" />
-                        <com.google.android.material.chip.ChipGroup
-                            android:id="@+id/chipsAngleLr"
+                            android:textAppearance="?attr/textAppearanceBodySmall"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+                        <HorizontalScrollView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:paddingStart="8dp"
-                            android:paddingEnd="8dp"
-                            app:singleSelection="true"
-                            app:selectionRequired="true" />
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/swUd"
-                            android:layout_width="match_parent"
+                            android:paddingHorizontal="4dp"
+                            android:scrollbars="none">
+                            <com.google.android.material.chip.ChipGroup
+                                android:id="@+id/chipsAngleLr"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                app:chipSpacingHorizontal="4dp"
+                                app:singleLine="true" />
+                        </HorizontalScrollView>
+                        <TextView
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:padding="8dp"
+                            android:paddingHorizontal="8dp"
+                            android:paddingTop="8dp"
                             android:text="@string/osc_ud"
-                            android:textAppearance="?attr/textAppearanceBodyLarge" />
-                        <com.google.android.material.chip.ChipGroup
-                            android:id="@+id/chipsAngleUd"
+                            android:textAppearance="?attr/textAppearanceBodySmall"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+                        <HorizontalScrollView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:paddingStart="8dp"
-                            android:paddingEnd="8dp"
-                            app:singleSelection="true"
-                            app:selectionRequired="true" />
+                            android:paddingHorizontal="4dp"
+                            android:scrollbars="none">
+                            <com.google.android.material.chip.ChipGroup
+                                android:id="@+id/chipsAngleUd"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                app:chipSpacingHorizontal="4dp"
+                                app:singleLine="true" />
+                        </HorizontalScrollView>
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"

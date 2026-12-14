@@ -60,6 +60,8 @@ adb -s <序列号> shell am start -n com.yingqihao.fanble/.MainActivity
 
 `activity_main.xml` 是「工具栏 + 内容区 + 底部导航」三段式：内容区是个 `FrameLayout`，里面 `pageHome`（NestedScrollView，全部控制卡片）和 `pageLog`（日志页）叠放，靠 `BottomNavigationView` 切 `visibility`，不用 Fragment，也不重建界面。
 
-日志页顶部一排 Chip 做筛选：全部 / 发送 / 接收 / 信息。数据来自 `BleFan.Listener.onFrame(tx, data)`（收发帧，`Proto.crypt` 解出来的明文十六进制 + 功能名）和 `onLog`（连接、扫描等信息）。缓冲区最多 500 条，存在静态 List 里，切页不丢；支持一键复制和清空。
+摇头区改成两行「按钮条」：每行 = 关摇头 + 30/60/90/120（上下多 180），去掉 45°（本机不支持），也去掉了原来的左右/上下开关，点角度就等同「开摇头+设角度」，350ms 后补发一次角度值（设备重启摇头会打回 30°）。为了一行放得下，chip 文字 13sp、内边距 8dp、关掉最小触控尺寸，外层套 HorizontalScrollView。
+：全部 / 发送 / 接收 / 信息。数据来自 `BleFan.Listener.onFrame(tx, data)`（收发帧，`Proto.crypt` 解出来的明文十六进制 + 功能名）和 `onLog`（连接、扫描等信息）。缓冲区最多 500 条，存在静态 List 里，切页不丢；支持一键复制和清空。
 
 顺手修掉的老问题：状态帧同步模式 chip 时，`ChipGroup` 的选中回调会在 `applying` 复位之后才触发，导致每次刷新都回发一条 `0x04`。现在额外加 600ms 的 `modeSyncAt` 静默窗口。
+
