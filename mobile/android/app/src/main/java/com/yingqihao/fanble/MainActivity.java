@@ -36,6 +36,9 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
     private LinearLayout modeRow;
     private final ArrayList<ImageView> modeIcons = new ArrayList<>();
     private final ArrayList<TextView> modeLabels = new ArrayList<>();
+    private ImageView ivIon;
+    private TextView tvIon;
+    private boolean ionOn = false;
     private TextView tvTimer;
     private View ring1;
     private View ring2;
@@ -169,6 +172,33 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
             modeIcons.add(iv);
             modeLabels.add(tv);
         }
+        LinearLayout ion = new LinearLayout(this);
+        ion.setOrientation(LinearLayout.VERTICAL);
+        ion.setGravity(android.view.Gravity.CENTER);
+        ion.setPadding(0, dp(4), 0, dp(4));
+        ion.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        ivIon = new ImageView(this);
+        ivIon.setLayoutParams(new LinearLayout.LayoutParams(dp(28), dp(28)));
+        ivIon.setImageResource(R.drawable.ic_ion);
+        tvIon = new TextView(this);
+        tvIon.setText("负离子");
+        tvIon.setTextSize(11f);
+        tvIon.setGravity(android.view.Gravity.CENTER);
+        tvIon.setPadding(0, dp(4), 0, 0);
+        ion.addView(ivIon);
+        ion.addView(tvIon);
+        ion.setOnClickListener(v -> {
+            ionOn = !ionOn;
+            applyIonUi();
+            fan.send(Proto.set(0x07, ionOn ? 0x02 : 0x01));
+        });
+        modeRow.addView(ion);
+        applyIonUi();
+    }
+    private void applyIonUi() {
+        int color = ionOn ? 0xFF2196F3 : 0xFF9AA0A6;
+        ivIon.setColorFilter(color);
+        tvIon.setTextColor(color);
     }
     private void selectMode(int mode, boolean send) {
         for (int i = 0; i < MODE_IDS.length; i++) {
@@ -389,6 +419,9 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
             case 0x06:
                 name = "上下角度";
                 break;
+            case 0x07:
+                name = "负离子";
+                break;
             case 0x08:
                 name = "定时";
                 break;
@@ -497,6 +530,13 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
             int hours = (t >= 0xA1 && t <= 0xAC) ? t - 0xA0 : 0;
             timerHours = hours;
             tvTimer.setText(hours == 0 ? getString(R.string.timer_off) : hours + " 小时");
+        }
+        if (st.length > 6) {
+            boolean ion = (st[6] & 0xFF) == 0x02;
+            if (ion != ionOn) {
+                ionOn = ion;
+                applyIonUi();
+            }
         }
     }
     @Override
