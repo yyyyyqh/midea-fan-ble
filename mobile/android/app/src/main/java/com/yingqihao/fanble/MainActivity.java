@@ -31,6 +31,7 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
     private TextView tvStatus;
     private TextView tvSpeed;
     private View btnPower;
+    private View corePower;
     private ImageView ivPower;
     private TextView tvPower;
     private MaterialButton btnConn;
@@ -96,6 +97,7 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         tvStatus = findViewById(R.id.tvStatus);
         tvSpeed = findViewById(R.id.tvSpeed);
         btnPower = findViewById(R.id.btnPower);
+        corePower = findViewById(R.id.corePower);
         ivPower = findViewById(R.id.ivPower);
         tvPower = findViewById(R.id.tvPower);
         btnConn = findViewById(R.id.btnConn);
@@ -301,9 +303,10 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
     private void applyPowerUi(boolean on) {
         powerOn = on;
         tvPower.setText(on ? getString(R.string.on) : getString(R.string.off));
-        btnPower.setBackgroundResource(on ? R.drawable.power_on : R.drawable.power_off);
-        int fg = on ? 0xFFFFFFFF : 0xFF9AA0A6;
-        tvPower.setTextColor(fg);
+        btnPower.setBackgroundResource(on ? R.drawable.power_halo_on : R.drawable.power_halo_off);
+        corePower.setBackgroundResource(on ? R.drawable.power_core_on : R.drawable.power_core_off);
+        int fg = on ? 0xFFFFFFFF : 0xFFB8C0C8;
+        tvPower.setTextColor(on ? 0xFF8AC6FF : 0xFF9AA0A6);
         ivPower.setColorFilter(fg);
         if (on) {
             startRings();
@@ -339,8 +342,8 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         ring2.setAlpha(1f);
     }
     private android.animation.ObjectAnimator pulse(View v, int dur, int delay) {
-        android.animation.PropertyValuesHolder px = android.animation.PropertyValuesHolder.ofFloat("scaleX", 1f, 1.55f);
-        android.animation.PropertyValuesHolder py = android.animation.PropertyValuesHolder.ofFloat("scaleY", 1f, 1.55f);
+        android.animation.PropertyValuesHolder px = android.animation.PropertyValuesHolder.ofFloat("scaleX", 1f, 1.32f);
+        android.animation.PropertyValuesHolder py = android.animation.PropertyValuesHolder.ofFloat("scaleY", 1f, 1.32f);
         android.animation.PropertyValuesHolder pa = android.animation.PropertyValuesHolder.ofFloat("alpha", 0.8f, 0f);
         android.animation.ObjectAnimator a = android.animation.ObjectAnimator.ofPropertyValuesHolder(v, px, py, pa);
         a.setDuration(dur);

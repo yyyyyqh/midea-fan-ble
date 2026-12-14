@@ -47,51 +47,70 @@
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
-                android:minHeight="190dp">
-                <View
-                    android:id="@+id/ring2"
-                    android:layout_width="150dp"
-                    android:layout_height="150dp"
+                android:clipChildren="false"
+                android:minHeight="200dp">
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
                     android:layout_gravity="center"
-                    android:background="@drawable/ring_pulse"
-                    android:visibility="invisible" />
-                <View
-                    android:id="@+id/ring1"
-                    android:layout_width="150dp"
-                    android:layout_height="150dp"
-                    android:layout_gravity="center"
-                    android:background="@drawable/ring_pulse"
-                    android:visibility="invisible" />
-                <FrameLayout
-                    android:id="@+id/btnPower"
-                    android:layout_width="136dp"
-                    android:layout_height="136dp"
-                    android:layout_gravity="center"
-                    android:background="@drawable/power_off"
-                    android:clickable="true"
-                    android:elevation="12dp"
-                    android:focusable="true">
-                    <ImageView
-                        android:id="@+id/ivPower"
-                        android:layout_width="52dp"
-                        android:layout_height="52dp"
-                        android:layout_gravity="center_horizontal|top"
-                        android:layout_marginTop="26dp"
-                        android:duplicateParentState="true"
-                        android:src="@drawable/ic_power" />
+                    android:clipChildren="false"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+                    <FrameLayout
+                        android:layout_width="156dp"
+                        android:layout_height="156dp"
+                        android:clipChildren="false">
+                        <View
+                            android:id="@+id/ring2"
+                            android:layout_width="156dp"
+                            android:layout_height="156dp"
+                            android:layout_gravity="center"
+                            android:background="@drawable/ring_pulse"
+                            android:visibility="invisible" />
+                        <View
+                            android:id="@+id/ring1"
+                            android:layout_width="156dp"
+                            android:layout_height="156dp"
+                            android:layout_gravity="center"
+                            android:background="@drawable/ring_pulse"
+                            android:visibility="invisible" />
+                        <FrameLayout
+                            android:id="@+id/btnPower"
+                            android:layout_width="156dp"
+                            android:layout_height="156dp"
+                            android:layout_gravity="center"
+                            android:background="@drawable/power_halo_off"
+                            android:clickable="true"
+                            android:elevation="10dp"
+                            android:focusable="true">
+                            <FrameLayout
+                                android:id="@+id/corePower"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:layout_gravity="center"
+                                android:background="@drawable/power_core_off"
+                                android:duplicateParentState="true">
+                                <ImageView
+                                    android:id="@+id/ivPower"
+                                    android:layout_width="24dp"
+                                    android:layout_height="24dp"
+                                    android:layout_gravity="center"
+                                    android:duplicateParentState="true"
+                                    android:src="@drawable/ic_power" />
+                            </FrameLayout>
+                        </FrameLayout>
+                    </FrameLayout>
                     <TextView
                         android:id="@+id/tvPower"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center_horizontal|bottom"
-                        android:layout_marginBottom="26dp"
+                        android:layout_marginTop="14dp"
                         android:duplicateParentState="true"
-                        android:letterSpacing="0.06"
+                        android:letterSpacing="0.1"
                         android:text="@string/off"
-                        android:textSize="14sp" />
-                </FrameLayout>
-            </FrameLayout>
-            <com.google.android.material.card.MaterialCardView
+                        android:textSize="13sp" />
+                </LinearLayout>
+            </FrameLayout>            <com.google.android.material.card.MaterialCardView
                 style="?attr/materialCardViewFilledStyle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
