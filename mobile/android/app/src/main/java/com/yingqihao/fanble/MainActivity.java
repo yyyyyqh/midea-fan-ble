@@ -30,7 +30,9 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
     private BleFan fan;
     private TextView tvStatus;
     private TextView tvSpeed;
-    private MaterialButton btnPower;
+    private View btnPower;
+    private ImageView ivPower;
+    private TextView tvPower;
     private MaterialButton btnConn;
     private Slider slider;
     private LinearLayout modeRow;
@@ -94,6 +96,8 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         tvStatus = findViewById(R.id.tvStatus);
         tvSpeed = findViewById(R.id.tvSpeed);
         btnPower = findViewById(R.id.btnPower);
+        ivPower = findViewById(R.id.ivPower);
+        tvPower = findViewById(R.id.tvPower);
         btnConn = findViewById(R.id.btnConn);
         slider = findViewById(R.id.sliderSpeed);
         modeRow = findViewById(R.id.modeRow);
@@ -119,6 +123,18 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
             boolean next = !powerOn;
             applyPowerUi(next);
             fan.send(Proto.set(0x01, next ? 0x02 : 0x01));
+        });
+        btnPower.setOnTouchListener((v, e) -> {
+            int a = e.getActionMasked();
+            if (a == android.view.MotionEvent.ACTION_DOWN) {
+                v.animate().scaleX(0.955f).scaleY(0.955f).setDuration(90).start();
+                v.setElevation(dp(4));
+            } else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
+                v.animate().scaleX(1f).scaleY(1f).setDuration(170)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
+                v.setElevation(dp(12));
+            }
+            return false;
         });
         slider.addOnChangeListener((sl, value, fromUser) -> tvSpeed.setText(String.valueOf((int) value)));
         slider.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
@@ -284,12 +300,11 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
     }
     private void applyPowerUi(boolean on) {
         powerOn = on;
-        btnPower.setText(on ? getString(R.string.on) : getString(R.string.off));
-        android.content.res.ColorStateList bg = android.content.res.ColorStateList.valueOf(on ? 0xFF2196F3 : 0xFF2B2F33);
-        android.content.res.ColorStateList fg = android.content.res.ColorStateList.valueOf(on ? 0xFFFFFFFF : 0xFF9AA0A6);
-        btnPower.setBackgroundTintList(bg);
-        btnPower.setTextColor(fg);
-        btnPower.setIconTint(fg);
+        tvPower.setText(on ? getString(R.string.on) : getString(R.string.off));
+        btnPower.setBackgroundResource(on ? R.drawable.power_on : R.drawable.power_off);
+        int fg = on ? 0xFFFFFFFF : 0xFF9AA0A6;
+        tvPower.setTextColor(fg);
+        ivPower.setColorFilter(fg);
         if (on) {
             startRings();
         } else {
