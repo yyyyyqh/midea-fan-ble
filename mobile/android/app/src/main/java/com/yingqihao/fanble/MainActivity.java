@@ -33,6 +33,7 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
     private View btnPower;
     private View corePower;
     private ImageView ivPower;
+    private ParticleRingView particles;
     private TextView tvPower;
     private MaterialButton btnConn;
     private Slider slider;
@@ -99,6 +100,7 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         btnPower = findViewById(R.id.btnPower);
         corePower = findViewById(R.id.corePower);
         ivPower = findViewById(R.id.ivPower);
+        particles = findViewById(R.id.particles);
         tvPower = findViewById(R.id.tvPower);
         btnConn = findViewById(R.id.btnConn);
         slider = findViewById(R.id.sliderSpeed);
@@ -131,10 +133,12 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
             if (a == android.view.MotionEvent.ACTION_DOWN) {
                 v.animate().scaleX(0.955f).scaleY(0.955f).setDuration(90).start();
                 v.setElevation(dp(4));
+                particles.setPress(true);
             } else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
                 v.animate().scaleX(1f).scaleY(1f).setDuration(170)
                         .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
                 v.setElevation(dp(12));
+                particles.setPress(false);
             }
             return false;
         });
@@ -313,6 +317,7 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         } else {
             stopRings();
         }
+        particles.setRunning(on);
     }
     private void startRings() {
         if (anim1 != null) {
