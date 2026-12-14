@@ -8,10 +8,12 @@
     <string name="mode">模式</string>
     <string name="timer">定时关机</string>
     <string name="set">设定</string>
+    <string name="timer_off">0 小时</string>
+    <string name="on">运行中</string>
     <string name="osc">摇头角度</string>
     <string name="osc_lr">左右</string>
     <string name="osc_ud">上下</string>
-    <string name="osc_off">关摇头</string>
+    <string name="osc_off">关</string>
     <string name="osc_hint">点角度即开摇头并切到该档，点「关摇头」停；本机不支持 45°。</string>
     <string name="nav_home">主页</string>
     <string name="nav_log">日志</string>

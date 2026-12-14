@@ -58,9 +58,13 @@ adb -s <序列号> shell am start -n com.yingqihao.fanble/.MainActivity
 7. 滑块要加 `android:stepSize="1"`，否则能拖出小数，显示取整后和实际下发值对不上。
 ## 界面结构
 
-`activity_main.xml` 是「工具栏 + 内容区 + 底部导航」三段式：内容区是个 `FrameLayout`，里面 `pageHome`（NestedScrollView，全部控制卡片）和 `pageLog`（日志页）叠放，靠 `BottomNavigationView` 切 `visibility`，不用 Fragment，也不重建界面。
+`activity_main.xml` 是「内容区 + 底部导航」两段式：内容区是个 `FrameLayout`，里面 `pageHome` 和 `pageLog`（日志页）叠放，靠 `BottomNavigationView` 切 `visibility`，不用 Fragment，也不重建界面。
 
-摇头区改成两行「按钮条」：每行 = 关摇头 + 30/60/90/120（上下多 180），去掉 45°（本机不支持），也去掉了原来的左右/上下开关，点角度就等同「开摇头+设角度」，350ms 后补发一次角度值（设备重启摇头会打回 30°）。为了一行放得下，chip 文字 13sp、内边距 8dp、关掉最小触控尺寸，外层套 HorizontalScrollView。
+主页是「一页纸」布局，借鉴官方小程序：整屏不滚动，自上而下 = 状态行（状态文字 + 连接按钮）→ 大圆盘电源（蓝色圆 + 两圈脉冲扩散动效，`ObjectAnimator` + `ring_pulse`）→ 风速（滑块两侧 －/＋）→ 模式（四个图标：正常风/智能风/宝宝风/暴风风，选中图标与文字变蓝）→ 摇头角度（左右、上下各一行 chip）→ 定时（－/小时/＋ 步进）。圆盘区域用 `layout_weight=1` 吃掉剩余高度，保证任意机型都撑满一屏。
+
+摇头区是两行「按钮条」：每行前面一个「左右」「上下」小标签，行内 = 关 + 30°/60°/90°/120°（上下多 180°）。去掉 45°（本机不支持），也去掉了原来的左右/上下开关，点角度就等同「开摇头+设角度」，350ms 后补发一次角度值（设备重启摇头会打回 30°）。为了让 180° 也一行放得下，chip 文字 12sp、内边距 6dp、最小高度 30dp、关掉最小触控尺寸。
+
+电源按钮与模式图标是「乐观更新」：点下去先按本地状态刷新界面，再发指令，状态帧回来时再校正（`applyPowerUi` / `selectMode`），断连点按钮也有反馈。
 ：全部 / 发送 / 接收 / 信息。数据来自 `BleFan.Listener.onFrame(tx, data)`（收发帧，`Proto.crypt` 解出来的明文十六进制 + 功能名）和 `onLog`（连接、扫描等信息）。缓冲区最多 500 条，存在静态 List 里，切页不丢；支持一键复制和清空。
 
 顺手修掉的老问题：状态帧同步模式 chip 时，`ChipGroup` 的选中回调会在 `applying` 复位之后才触发，导致每次刷新都回发一条 `0x04`。现在额外加 600ms 的 `modeSyncAt` 静默窗口。

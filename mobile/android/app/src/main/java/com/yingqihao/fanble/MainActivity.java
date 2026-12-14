@@ -8,7 +8,8 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.ArrayAdapter;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -20,10 +21,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
-import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.slider.Slider;
-import com.google.android.material.textfield.MaterialAutoCompleteTextView;
-import com.google.android.material.textfield.TextInputLayout;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -35,9 +33,16 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
     private MaterialButton btnPower;
     private MaterialButton btnConn;
     private Slider slider;
-    private ChipGroup chips;
-    private TextInputLayout tilTimer;
-    private MaterialAutoCompleteTextView etTimer;
+    private LinearLayout modeRow;
+    private final ArrayList<ImageView> modeIcons = new ArrayList<>();
+    private final ArrayList<TextView> modeLabels = new ArrayList<>();
+    private TextView tvTimer;
+    private View ring1;
+    private View ring2;
+    private android.animation.ObjectAnimator anim1;
+    private android.animation.ObjectAnimator anim2;
+    private boolean powerOn = false;
+    private int timerHours = 0;
     private ChipGroup chipsAngleLr;
     private ChipGroup chipsAngleUd;
     private SharedPreferences prefs;
@@ -45,8 +50,9 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
     private int curSpeed = 1;
     private long touchAt = 0;
     private boolean dragging = false;
-    private static final int[] MODE_IDS = {0x01, 0x02, 0x03, 0x06};
-    private static final String[] MODE_NAMES = {"智能", "宝宝", "正常", "暴风"};
+    private static final int[] MODE_IDS = {0x03, 0x01, 0x02, 0x06};
+    private static final String[] MODE_NAMES = {"正常风", "智能风", "宝宝风", "暴风风"};
+    private static final int[] MODE_ICONS = {R.drawable.ic_mode_normal, R.drawable.ic_mode_smart, R.drawable.ic_mode_baby, R.drawable.ic_mode_storm};
     private static final String[] ANGLE_NAMES = {"30°", "60°", "90°", "120°"};
     private static final String[] ANGLE_NAMES_UD = {"30°", "60°", "90°", "120°", "180°"};
     private static final int[] ANGLE_VALS = {0x1E, 0x3C, 0x5A, 0x78};
@@ -84,25 +90,17 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         btnPower = findViewById(R.id.btnPower);
         btnConn = findViewById(R.id.btnConn);
         slider = findViewById(R.id.sliderSpeed);
-        chips = findViewById(R.id.chipGroup);
-        tilTimer = findViewById(R.id.tilTimer);
-        etTimer = findViewById(R.id.etTimer);
+        modeRow = findViewById(R.id.modeRow);
+        tvTimer = findViewById(R.id.tvTimer);
+        ring1 = findViewById(R.id.ring1);
+        ring2 = findViewById(R.id.ring2);
         chipsAngleLr = findViewById(R.id.chipsAngleLr);
         chipsAngleUd = findViewById(R.id.chipsAngleUd);
         prefs = getSharedPreferences("fan", MODE_PRIVATE);
         fan = new BleFan(this, this);
         setupLog();
-        String[] opts = new String[13];
-        opts[0] = "不定时";
-        for (int i = 1; i <= 12; i++) {
-            opts[i] = i + " 小时";
-        }
-        etTimer.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, opts));
-        etTimer.setText(opts[0], false);
-        findViewById(R.id.btnTimer).setOnClickListener(v -> {
-            int i = Math.max(0, indexOf(opts, etTimer.getText().toString()));
-            fan.send(Proto.set(0x08, i == 0 ? 0x01 : 0xA0 + i));
-        });
+        findViewById(R.id.btnTMinus).setOnClickListener(v -> stepTimer(-1));
+        findViewById(R.id.btnTPlus).setOnClickListener(v -> stepTimer(1));
         btnConn.setOnClickListener(v -> {
             if (fan.isConnected()) {
                 fan.close();
@@ -112,8 +110,9 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
             }
         });
         btnPower.setOnClickListener(v -> {
-            boolean on = btnPower.getTag() != null && (int) btnPower.getTag() == 0x02;
-            fan.send(Proto.set(0x01, on ? 0x01 : 0x02));
+            boolean next = !powerOn;
+            applyPowerUi(next);
+            fan.send(Proto.set(0x01, next ? 0x02 : 0x01));
         });
         slider.addOnChangeListener((sl, value, fromUser) -> tvSpeed.setText(String.valueOf((int) value)));
         slider.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
@@ -135,34 +134,117 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         });
         findViewById(R.id.btnMinus).setOnClickListener(v -> stepSpeed(-1));
         findViewById(R.id.btnPlus).setOnClickListener(v -> stepSpeed(1));
-        for (int i = 0; i < MODE_NAMES.length; i++) {
-            Chip c = new Chip(this);
-            c.setText(MODE_NAMES[i]);
-            c.setCheckable(true);
-            c.setTag(MODE_IDS[i]);
-            c.setId(View.generateViewId());
-            chips.addView(c);
-        }
-        chips.setOnCheckedStateChangeListener((g, ids) -> {
-            if (ids.isEmpty()) {
-                return;
-            }
-            if (applying || System.currentTimeMillis() - modeSyncAt < 600) {
-                return;
-            }
-            Chip c = g.findViewById(ids.get(0));
-            if (c != null && c.getTag() != null) {
-                fan.send(Proto.set(0x04, (int) c.getTag()));
-            }
-        });
+        buildModeRow();
         buildActionChips(chipsAngleLr, 0x05);
         buildActionChips(chipsAngleUd, 0x06);
+        applyPowerUi(false);
         requestPerms();
     }
+    private int dp(int v) {
+        return Math.round(getResources().getDisplayMetrics().density * v);
+    }
+    private void buildModeRow() {
+        modeRow.removeAllViews();
+        modeIcons.clear();
+        modeLabels.clear();
+        for (int i = 0; i < MODE_IDS.length; i++) {
+            LinearLayout item = new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(android.view.Gravity.CENTER);
+            item.setPadding(0, dp(4), 0, dp(4));
+            item.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            ImageView iv = new ImageView(this);
+            iv.setLayoutParams(new LinearLayout.LayoutParams(dp(28), dp(28)));
+            iv.setImageResource(MODE_ICONS[i]);
+            TextView tv = new TextView(this);
+            tv.setText(MODE_NAMES[i]);
+            tv.setTextSize(11f);
+            tv.setGravity(android.view.Gravity.CENTER);
+            tv.setPadding(0, dp(4), 0, 0);
+            item.addView(iv);
+            item.addView(tv);
+            final int idx = i;
+            item.setOnClickListener(v -> selectMode(MODE_IDS[idx], true));
+            modeRow.addView(item);
+            modeIcons.add(iv);
+            modeLabels.add(tv);
+        }
+    }
+    private void selectMode(int mode, boolean send) {
+        for (int i = 0; i < MODE_IDS.length; i++) {
+            int color = MODE_IDS[i] == mode ? 0xFF2196F3 : 0xFF9AA0A6;
+            modeIcons.get(i).setColorFilter(color);
+            modeLabels.get(i).setTextColor(color);
+        }
+        if (send) {
+            fan.send(Proto.set(0x04, mode));
+        }
+    }
+    private void stepTimer(int delta) {
+        timerHours = Math.max(0, Math.min(12, timerHours + delta));
+        tvTimer.setText(timerHours == 0 ? getString(R.string.timer_off) : timerHours + " 小时");
+        fan.send(Proto.set(0x08, timerHours == 0 ? 0x01 : 0xA0 + timerHours));
+    }
+    private void applyPowerUi(boolean on) {
+        powerOn = on;
+        btnPower.setText(on ? getString(R.string.on) : getString(R.string.off));
+        android.content.res.ColorStateList bg = android.content.res.ColorStateList.valueOf(on ? 0xFF2196F3 : 0xFF2B2F33);
+        android.content.res.ColorStateList fg = android.content.res.ColorStateList.valueOf(on ? 0xFFFFFFFF : 0xFF9AA0A6);
+        btnPower.setBackgroundTintList(bg);
+        btnPower.setTextColor(fg);
+        btnPower.setIconTint(fg);
+        if (on) {
+            startRings();
+        } else {
+            stopRings();
+        }
+    }
+    private void startRings() {
+        if (anim1 != null) {
+            return;
+        }
+        ring1.setVisibility(View.VISIBLE);
+        ring2.setVisibility(View.VISIBLE);
+        anim1 = pulse(ring1, 1800, 0);
+        anim2 = pulse(ring2, 2600, 500);
+    }
+    private void stopRings() {
+        if (anim1 != null) {
+            anim1.cancel();
+            anim1 = null;
+        }
+        if (anim2 != null) {
+            anim2.cancel();
+            anim2 = null;
+        }
+        ring1.setVisibility(View.INVISIBLE);
+        ring2.setVisibility(View.INVISIBLE);
+        ring1.setScaleX(1f);
+        ring1.setScaleY(1f);
+        ring1.setAlpha(1f);
+        ring2.setScaleX(1f);
+        ring2.setScaleY(1f);
+        ring2.setAlpha(1f);
+    }
+    private android.animation.ObjectAnimator pulse(View v, int dur, int delay) {
+        android.animation.PropertyValuesHolder px = android.animation.PropertyValuesHolder.ofFloat("scaleX", 1f, 1.55f);
+        android.animation.PropertyValuesHolder py = android.animation.PropertyValuesHolder.ofFloat("scaleY", 1f, 1.55f);
+        android.animation.PropertyValuesHolder pa = android.animation.PropertyValuesHolder.ofFloat("alpha", 0.8f, 0f);
+        android.animation.ObjectAnimator a = android.animation.ObjectAnimator.ofPropertyValuesHolder(v, px, py, pa);
+        a.setDuration(dur);
+        a.setStartDelay(delay);
+        a.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        a.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        a.start();
+        return a;
+    }
     private void styleChip(Chip c) {
-        c.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f);
-        c.setChipStartPadding(8f);
-        c.setChipEndPadding(8f);
+        c.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f);
+        c.setChipStartPadding(6f);
+        c.setChipEndPadding(6f);
+        c.setChipMinHeight(dp(30));
+        c.setMinHeight(dp(30));
+        c.setMinimumHeight(dp(30));
         c.setEnsureMinTouchTargetSize(false);
         c.setMinHeight(0);
         c.setMinimumHeight(0);
@@ -394,7 +476,9 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         }
         boolean power = st[0] == 0x02;
         btnPower.setTag(st[0]);
-        btnPower.setText(power ? "运行中" : "已关机");
+        if (power != powerOn) {
+            applyPowerUi(power);
+        }
         int speed = st[1];
         curSpeed = speed;
         tvSpeed.setText(String.valueOf(speed));
@@ -407,15 +491,13 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         }
         int mode = st[3];
         modeSyncAt = System.currentTimeMillis();
-        boolean old = applying;
-        applying = true;
-        for (int i = 0; i < chips.getChildCount(); i++) {
-            Chip c = (Chip) chips.getChildAt(i);
-            if (c.getTag() != null && (int) c.getTag() == mode && !c.isChecked()) {
-                c.setChecked(true);
-            }
+        selectMode(mode, false);
+        if (st.length > 7) {
+            int t = st[7] & 0xFF;
+            int hours = (t >= 0xA1 && t <= 0xAC) ? t - 0xA0 : 0;
+            timerHours = hours;
+            tvTimer.setText(hours == 0 ? getString(R.string.timer_off) : hours + " 小时");
         }
-        applying = old;
     }
     @Override
     public void onConn(boolean ok) {
