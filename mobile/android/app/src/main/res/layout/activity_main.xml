@@ -99,8 +99,8 @@
                                     android:src="@drawable/ic_power" />
                             </FrameLayout>
                         </FrameLayout>
-                        <com.yingqihao.fanble.ParticleRingView
-                            android:id="@+id/particles"
+                        <com.yingqihao.fanble.RibbonRingView
+                            android:id="@+id/ringFx"
                             android:layout_width="156dp"
                             android:layout_height="156dp"
                             android:layout_gravity="center"
