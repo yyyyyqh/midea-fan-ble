@@ -39,6 +39,9 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
     private ImageView ivIon;
     private TextView tvIon;
     private boolean ionOn = false;
+    private android.animation.ObjectAnimator ionPulse;
+    private int curMode = -1;
+    private final ArrayList<android.animation.ObjectAnimator> modePulse = new ArrayList<>();
     private TextView tvTimer;
     private View ring1;
     private View ring2;
@@ -150,6 +153,7 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         modeRow.removeAllViews();
         modeIcons.clear();
         modeLabels.clear();
+        modePulse.clear();
         for (int i = 0; i < MODE_IDS.length; i++) {
             LinearLayout item = new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);
@@ -171,6 +175,7 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
             modeRow.addView(item);
             modeIcons.add(iv);
             modeLabels.add(tv);
+            modePulse.add(null);
         }
         LinearLayout ion = new LinearLayout(this);
         ion.setOrientation(LinearLayout.VERTICAL);
@@ -199,16 +204,78 @@ public class MainActivity extends AppCompatActivity implements BleFan.Listener {
         int color = ionOn ? 0xFF2196F3 : 0xFF9AA0A6;
         ivIon.setColorFilter(color);
         tvIon.setTextColor(color);
+        if (ionPulse != null) {
+            ionPulse.cancel();
+            ionPulse = null;
+            ivIon.setScaleX(1f);
+            ivIon.setScaleY(1f);
+        }
+        if (ionOn) {
+            pop(ivIon);
+            h.postDelayed(() -> {
+                if (ionOn && ionPulse == null) {
+                    ionPulse = breath(ivIon);
+                }
+            }, 420);
+        }
     }
     private void selectMode(int mode, boolean send) {
+        boolean changed = mode != curMode;
+        curMode = mode;
         for (int i = 0; i < MODE_IDS.length; i++) {
-            int color = MODE_IDS[i] == mode ? 0xFF2196F3 : 0xFF9AA0A6;
+            boolean on = MODE_IDS[i] == mode;
+            int color = on ? 0xFF2196F3 : 0xFF9AA0A6;
             modeIcons.get(i).setColorFilter(color);
             modeLabels.get(i).setTextColor(color);
+            if (changed) {
+                setModeAnim(i, on);
+            }
         }
         if (send) {
             fan.send(Proto.set(0x04, mode));
         }
+    }
+    private void setModeAnim(int idx, boolean on) {
+        android.animation.ObjectAnimator a = modePulse.get(idx);
+        ImageView iv = modeIcons.get(idx);
+        if (on) {
+            pop(iv);
+            final int id = idx;
+            h.postDelayed(() -> {
+                if (curMode != MODE_IDS[id] || modePulse.get(id) != null) {
+                    return;
+                }
+                android.animation.ObjectAnimator b = breath(iv);
+                modePulse.set(id, b);
+            }, 420);
+        } else if (a != null) {
+            a.cancel();
+            modePulse.set(idx, null);
+            iv.setScaleX(1f);
+            iv.setScaleY(1f);
+        }
+    }
+    private void pop(View v) {
+        v.animate().cancel();
+        v.setScaleX(1f);
+        v.setScaleY(1f);
+        v.animate().scaleX(1.35f).scaleY(1.35f).setDuration(150)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                .withEndAction(() -> v.animate().scaleX(1f).scaleY(1f).setDuration(240)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator()).start())
+                .start();
+    }
+    private android.animation.ObjectAnimator breath(View v) {
+        android.animation.ObjectAnimator a = android.animation.ObjectAnimator.ofPropertyValuesHolder(v,
+                android.animation.PropertyValuesHolder.ofFloat("scaleX", 1f, 1.12f),
+                android.animation.PropertyValuesHolder.ofFloat("scaleY", 1f, 1.12f));
+        a.setDuration(1100);
+        a.setStartDelay(60);
+        a.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        a.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        a.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        a.start();
+        return a;
     }
     private void stepTimer(int delta) {
         timerHours = Math.max(0, Math.min(12, timerHours + delta));
